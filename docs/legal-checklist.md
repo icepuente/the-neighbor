@@ -92,7 +92,7 @@ days. The mail program stays as the fallback. Section 4 lists what this needs.
       durable medium** (Forbrugerombudsmanden): a link is not enough. The simplest way is a reply
       template the owner uses to confirm a booking, with the withdrawal information and the form
       (both are on `/terms.html`, section 5) pasted in, or attached as a PDF.
-- [ ] The reply confirms the time and the final price (travel is only estimated on the site).
+- [ ] The reply confirms the time and the final price (spare parts and an Other Repair are priced in the reply).
 
 ## 6. Before launch
 

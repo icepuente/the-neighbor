@@ -92,7 +92,7 @@ test('a good request: one email to the owner, one copy to the customer', async (
 
   // The owner's email is exactly what the mailto: link carried, in the customer's language.
   const L = TEXTS.da;
-  const q = R.quote(body.serviceIds, { distanceKm: R.estimateKm(body.postcode) });
+  const q = R.quote(body.serviceIds);
   const expected = R.requestEmail({ ...body }, q, L);
   assert.deepEqual(owner.email, { from: 'The Neighbor <booking@theneighbor.dk>', to: [OWNER], reply_to: 'soren@example.dk', subject: expected.subject, text: expected.body });
   assert.equal(owner.key, `${body.id}-owner`);
@@ -101,8 +101,8 @@ test('a good request: one email to the owner, one copy to the customer', async (
   assert.ok(owner.email.subject.includes(`${R.service('puncture').da}, ${R.service('chain').da}, `) && owner.email.subject.endsWith('10:00'), owner.email.subject);
   const lines = owner.email.text.split('\r\n');
   for (const l of [`${L.t('mail.name')}: Søren Ødegård`, `${L.t('mail.phone')}: 12345678`, `${L.t('mail.email')}: soren@example.dk`, `${L.t('mail.address')}: Jagtvej 10, 2. tv., 2200`, `${L.t('mail.note')}: Cyklen står i gården.`]) assert.ok(lines.includes(l), l);
-  const total = R.service('puncture').price + R.service('chain').price + 13;
-  assert.ok(owner.email.text.includes(L.fmt.dkk(total)), 'the price is worked out by the server: the two repairs + 13 travel');
+  const total = R.service('puncture').price + R.service('chain').price;
+  assert.ok(owner.email.text.includes(L.fmt.dkk(total)), 'the price is worked out by the server: the two repairs, no travel');
 
   // The customer's copy: Reply-To the owner, with both ticked statements and the terms.
   assert.equal(copy.key, `${body.id}-copy`);
@@ -161,7 +161,6 @@ test('the server re-checks the request with the page\'s rules', async () => {
   await invalid({ serviceIds: ['puncture', 'brakes', 'service'] }, 'services', 'tooLong');
   await invalid({ serviceIds: ['other'], note: '' }, 'note', 'note');
   await invalid({ note: 'x'.repeat(301) }, 'note', 'noteLong');
-  await invalid({ postcode: '4000' }, 'form', 'far');
   await invalid({ postcode: 'abcd' }, 'form', 'postcode');
   await invalid({ phone: '   ' }, 'form', 'contact');
   await invalid({ accept: { terms: true } }, 'accept', 'earlyStart');

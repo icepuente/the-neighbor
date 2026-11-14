@@ -57,7 +57,7 @@ export function parseRequest(body, { texts, todayDate }) {
   const accept = body.accept;
   if (!plainObject(accept) || Object.keys(accept).some((k) => k !== 'terms' && k !== 'earlyStart')) return bad;
 
-  const quote = R.quote(request.serviceIds, { distanceKm: R.estimateKm(request.postcode) });
+  const quote = R.quote(request.serviceIds);
   const errors = R.checkRequest(request, quote, { todayDate });
   const notAccepted = R.checkAcceptance(accept);
   if (notAccepted) errors.accept = notAccepted;

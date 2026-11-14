@@ -123,7 +123,7 @@ function renderSlots() {
 dateIn.addEventListener('change', renderSlots);
 
 // ---- Address suggestions ----
-// Picking one fills in the street and the postcode (so the travel price follows), then moves on to
+// Picking one fills in the street and the postcode, then moves on to
 // floor and door. Free text still works, and a failed lookup simply shows no suggestions.
 if (CONFIG.addressSuggest) {
   attachAddressSuggest($('street'), {
@@ -172,7 +172,7 @@ $('f').addEventListener('submit', (e) => {
     email: v('email'),
     note: v('note'),
   };
-  quote = R.quote(draft.serviceIds, { distanceKm: R.estimateKm(draft.postcode) });
+  quote = R.quote(draft.serviceIds);
   const errors = R.checkRequest(draft, quote, { todayDate: TODAY });
   showErrors(errors);
   if (Object.keys(errors).length) {
@@ -190,8 +190,8 @@ function renderCheckout() {
   $('codet').textContent = `${t('dateAt', { date: fmtDate(draft.date), time: draft.arrival })} · ${draft.bike} · ${R.fullAddress(draft.street, draft.postcode, draft.apartment)}`;
   const tb = $('tbl');
   tb.textContent = '';
-  // The amounts may wrap on a phone, but never inside "199 kr." or "5 km".
-  const keep = (s) => s.replace(/(\d) (?=kr\.|DKK|km)/g, '$1 ');
+  // The amounts may wrap on a phone, but never inside "199 kr.".
+  const keep = (s) => s.replace(/(\d) (?=kr\.|DKK)/g, '$1 ');
   const add = (a, b, cls) => {
     const r = tb.insertRow();
     if (cls) r.className = cls;
@@ -199,12 +199,6 @@ function renderCheckout() {
     r.insertCell().textContent = keep(b);
   };
   for (const s of q.services) add(svcName(s), priceText(s));
-  const rulesBtn = h('button', 'lnk', t('co.travel'));
-  rulesBtn.type = 'button';
-  rulesBtn.onclick = openRules;
-  const tr = tb.insertRow();
-  tr.insertCell().appendChild(rulesBtn);
-  tr.insertCell().textContent = keep(t('co.travelVal', { amount: dkk(q.travel), km: q.distanceKm }));
   // An Other Repair is priced later, so the total is "341 kr. + anden reparation".
   add(t('co.total'), q.byAgreement ? t('co.totalPlus', { total: dkk(q.total) }) : dkk(q.total), 'tot');
 
@@ -315,29 +309,6 @@ $('copy').onclick = async () => {
 };
 $('again').onclick = () => location.reload();
 $('again2').onclick = () => location.reload();
-
-// ---- Travel rules dialog ----
-let lastFocus = null;
-function openRules() {
-  lastFocus = document.activeElement;
-  const rl = $('rl');
-  rl.textContent = '';
-  for (const x of [
-    t('rules.rate', { rate: String(CONFIG.kmRate).replace('.', I18N.lang === 'da' ? ',' : '.'), base: CONFIG.base }),
-    t('rules.max', { max: CONFIG.maxKm }),
-    t('rules.estimate'),
-  ]) rl.appendChild(h('li', '', x));
-  $('rules').hidden = false;
-  $('rclose').focus();
-}
-function closeRules() {
-  $('rules').hidden = true;
-  if (lastFocus) lastFocus.focus();
-}
-$('rclose').onclick = closeRules;
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('rules').hidden) closeRules();
-});
 
 // Service cards preselect their service in the form.
 document.addEventListener('click', (e) => {

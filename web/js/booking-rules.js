@@ -13,7 +13,6 @@ export const TIME_ZONE = 'Europe/Copenhagen';
 
 export const CONFIG = {
   businessName: 'The Neighbor',
-  base: 'Rørsangervej 45, København',
   // Where booking requests go, and the phone shown next to it (null: no phone shown).
   // scripts/deploy.sh refuses to publish while the email is still an example.com placeholder.
   contact: { email: 't.volodymyr22@gmail.com', phone: '+45 29 61 93 72' },
@@ -25,9 +24,6 @@ export const CONFIG = {
   // (scripts/build-pages.js refuses to build while it is on). The privacy policy's sentence about
   // it shows only while it is on.
   addressSuggest: true,
-  // Travel: 2.5 DKK per km, one way, from the base; addresses beyond 18 km are refused.
-  kmRate: 2.5,
-  maxKm: 18,
   // Everyone books at least 2 days ahead.
   minLeadDays: 2,
   // Open Monday to Saturday. Work starts from 08:30 and must be finished by 15:30.
@@ -102,21 +98,6 @@ export function nextOpenDay(date, closedDates = CONFIG.closedDates) {
 // The earliest date a customer can ask for: 2 days ahead.
 export const earliestDate = (todayDate) => addDays(todayDate, CONFIG.minLeadDays);
 
-// ---- Travel ----
-// A rough one-way distance from the postcode, until exact driving distance is worth adding. The
-// price page says it is an estimate; the owner confirms the price in the reply. Returns null when
-// the postcode is not 4 digits.
-export function estimateKm(postcode) {
-  const s = String(postcode || '').trim();
-  if (!/^\d{4}$/.test(s)) return null;
-  const pc = Number(s);
-  if (pc >= 1000 && pc < 2500) return 5;
-  if (pc >= 2500 && pc < 2800) return 9;
-  if (pc >= 2800 && pc < 3000) return 14;
-  return 30;
-}
-export const travelFee = (distanceKm) => (distanceKm == null ? null : Math.round(distanceKm * CONFIG.kmRate));
-
 // The address written the Danish way: 'Jagtvej 10' + '2200' + '2. tv.' -> 'Jagtvej 10, 2. tv., 2200'.
 // Floor and door are optional (and may also have been typed into the street field).
 export function fullAddress(street, postcode, apartment = '') {
@@ -134,10 +115,9 @@ export function splitAddress(title) {
 // ---- Price ----
 // Money is whole kroner. Spare parts are never included, nor is an Other Repair (priced by the
 // owner later): `byAgreement` says one was chosen, and the totals leave it out.
-export function quote(serviceIds, { distanceKm = null } = {}) {
+export function quote(serviceIds) {
   const sel = (Array.isArray(serviceIds) ? serviceIds : []).map(service).filter(Boolean);
   const services = sel.reduce((a, s) => a + (s.price ?? 0), 0);
-  const travel = travelFee(distanceKm);
   // Work time is the sum of the chosen services; with nothing chosen yet, show times for a full visit.
   const workMin = sel.reduce((a, s) => a + s.durationMin, 0) || CONFIG.maxWorkMin;
   return {
@@ -147,9 +127,7 @@ export function quote(serviceIds, { distanceKm = null } = {}) {
     needsNote: sel.some((s) => s.needsNote),
     byAgreement: sel.some((s) => s.price == null),
     servicesTotal: services,
-    distanceKm,
-    travel,
-    total: services + (travel || 0),
+    total: services,
   };
 }
 
@@ -178,8 +156,7 @@ export function checkRequest(input, q, { todayDate, closedDates = CONFIG.closedD
   if (q.needsNote && !String(input.note || '').trim()) errors.note = 'note';
   else if (String(input.note || '').length > CONFIG.maxNote) errors.note = 'noteLong';
   if (!String(input.street || '').trim() || !String(input.postcode || '').trim() || !String(input.name || '').trim() || !String(input.phone || '').trim()) errors.form = 'contact';
-  else if (q.distanceKm == null) errors.form = 'postcode';
-  else if (q.distanceKm > CONFIG.maxKm) errors.form = 'far';
+  else if (!/^\d{4}$/.test(String(input.postcode).trim())) errors.form = 'postcode';
   return errors;
 }
 
@@ -204,7 +181,6 @@ export function checkAcceptance(accept) {
 // The subject is made of the services, date and time only, never of anything the visitor typed.
 export function requestEmail(r, q, { t, fmt, svcName }) {
   const price = (s) => (s.price == null ? t('byAgreement') : fmt.dkk(s.price));
-  const travel = { travel: fmt.dkk(q.travel), km: q.distanceKm };
   const lines = [
     t('mail.hello'),
     '',
@@ -220,8 +196,8 @@ export function requestEmail(r, q, { t, fmt, svcName }) {
     ...(r.email ? [`${t('mail.email')}: ${r.email}`] : []),
     `${t('mail.note')}: ${r.note || '–'}`,
     '',
-    // Only an Other Repair chosen: there is no price yet but the travel.
-    q.servicesTotal ? t('mail.price', { ...travel, services: fmt.dkk(q.servicesTotal), total: fmt.dkk(q.total) }) : t('mail.priceTravel', travel),
+    // Only an Other Repair chosen: there is no price yet.
+    ...(q.servicesTotal ? [t('mail.price', { total: fmt.dkk(q.total) })] : []),
     ...(q.byAgreement ? [t('mail.other')] : []),
     '',
     `- ${t('co.acceptTerms')}.`,

@@ -6,7 +6,6 @@ import * as R from '../web/js/booking-rules.js';
 // Saturday 17 October 2026; the Tuesday after is a normal open day.
 const SAT = '2026-10-17';
 const TUE = '2026-10-20';
-const NEAR = { distanceKm: 5 }; // a Copenhagen postcode: 13 kr. travel
 // A service's price, as set in the Google Sheet (scripts/texts.js).
 const P = (id) => R.service(id).price;
 
@@ -43,15 +42,14 @@ test('repairs only: five services and Other Repair', () => {
   assert.deepEqual([R.service('other').price, R.service('other').needsNote], [null, true]);
 });
 
-test('prices and travel', () => {
-  const q = R.quote(['puncture', 'chain'], NEAR);
-  assert.deepEqual([q.servicesTotal, q.travel, q.total], [P('puncture') + P('chain'), 13, P('puncture') + P('chain') + 13]);
-  assert.equal(R.quote(['chain']).travel, null, 'no postcode, no travel fee');
+test('prices: the repairs only, no travel', () => {
+  const q = R.quote(['puncture', 'chain']);
+  assert.deepEqual([q.servicesTotal, q.total], [P('puncture') + P('chain'), P('puncture') + P('chain')]);
+  assert.equal(q.travel, undefined, 'no travel fee');
   assert.equal(R.quote(['chain']).total, P('chain'));
-  assert.equal(R.travelFee(14), 35);
-  const other = R.quote(['puncture', 'other'], NEAR);
-  assert.deepEqual([other.servicesTotal, other.total, other.byAgreement], [P('puncture'), P('puncture') + 13, true], 'an Other Repair is priced later, not in the total');
-  assert.equal(R.quote(['puncture'], NEAR).byAgreement, false);
+  const other = R.quote(['puncture', 'other']);
+  assert.deepEqual([other.servicesTotal, other.total, other.byAgreement], [P('puncture'), P('puncture'), true], 'an Other Repair is priced later, not in the total');
+  assert.equal(R.quote(['puncture']).byAgreement, false);
 });
 
 test('work time and the 45-minute limit', () => {
@@ -79,14 +77,14 @@ test('closed days and the earliest date', () => {
 });
 
 test('the booking form checks', () => {
-  const q = R.quote(['chain'], NEAR);
+  const q = R.quote(['chain']);
   const check = (input, qq = q, c) => R.checkRequest(okInput(input), qq, ctx(c));
   assert.deepEqual(check({}), {}, 'a complete request passes');
-  assert.equal(check({}, R.quote([], NEAR)).services, 'services');
-  assert.equal(check({}, R.quote(['puncture', 'brakes', 'service'], NEAR)).services, 'tooLong');
-  assert.equal(check({}, R.quote(['other'], NEAR)).note, 'note', 'an Other Repair must be described in the comment');
-  assert.equal(check({ note: 'Loose mudguard' }, R.quote(['other'], NEAR)).note, undefined);
-  assert.equal(check({}, R.quote(['service'], NEAR)).note, undefined, 'a bike service needs no comment');
+  assert.equal(check({}, R.quote([])).services, 'services');
+  assert.equal(check({}, R.quote(['puncture', 'brakes', 'service'])).services, 'tooLong');
+  assert.equal(check({}, R.quote(['other'])).note, 'note', 'an Other Repair must be described in the comment');
+  assert.equal(check({ note: 'Loose mudguard' }, R.quote(['other'])).note, undefined);
+  assert.equal(check({}, R.quote(['service'])).note, undefined, 'a bike service needs no comment');
   assert.equal(check({ note: 'x'.repeat(301) }).note, 'noteLong');
   assert.equal(check({ date: SAT }).date, 'lead', 'today is too soon');
   assert.equal(check({ date: '2026-10-18' }).date, 'sunday');
@@ -95,14 +93,16 @@ test('the booking form checks', () => {
   assert.equal(check({ date: '' }).date, 'date');
   assert.equal(check({}, q, { closedDates: [TUE] }).date, 'closed', 'a day the owner closed');
   assert.equal(check({ arrival: '' }).arrival, 'arrival');
-  assert.equal(check({ arrival: '15:00' }, R.quote(['puncture', 'brakes'], NEAR)).arrival, 'arrival', '15:00 + 35 min ends after 15:30');
+  assert.equal(check({ arrival: '15:00' }, R.quote(['puncture', 'brakes'])).arrival, 'arrival', '15:00 + 35 min ends after 15:30');
   assert.equal(check({ arrival: '15:00' }).arrival, undefined, 'a 15-minute job can start at 15:00');
   assert.equal(check({ email: '' }).email, 'email', 'an email address is required');
   assert.equal(check({ email: ' test@example.dk ' }).email, undefined, 'spaces around it are trimmed');
   assert.equal(check({ phone: ' ' }).form, 'contact');
   assert.equal(check({ postcode: '' }).form, 'contact');
-  assert.equal(check({}, R.quote(['chain'])).form, 'postcode', 'a postcode that cannot be priced');
-  assert.equal(check({}, R.quote(['chain'], { distanceKm: 30 })).form, 'far', 'beyond 18 km');
+  assert.equal(check({ postcode: '22000' }).form, 'postcode', 'a postcode is 4 digits');
+  assert.equal(check({ postcode: 'abcd' }).form, 'postcode');
+  assert.equal(check({ postcode: ' 2200 ' }).form, undefined, 'spaces around it are trimmed');
+  assert.equal(check({ postcode: '4000' }).form, undefined, 'no distance limit: any Danish postcode');
 });
 
 test('email addresses: one plain address the owner can reply to', () => {
@@ -111,15 +111,6 @@ test('email addresses: one plain address the owner can reply to', () => {
     '<a@b.dk>', 'a@b.dk\r\nBcc: c@d.dk', 'a@b.dk\n', 'søren@b.dk', 'a@-b.dk', 'a@b-.dk', `${'a'.repeat(65)}@b.dk`, `a@${'b'.repeat(250)}.dk`, null, 42]) {
     assert.equal(R.isEmail(no), false, JSON.stringify(no));
   }
-});
-
-test('travel estimate from the postcode', () => {
-  assert.equal(R.estimateKm('2200'), 5);
-  assert.equal(R.estimateKm(' 2500 '), 9);
-  assert.equal(R.estimateKm('2900'), 14);
-  assert.equal(R.estimateKm('4000'), 30);
-  assert.equal(R.estimateKm('22000'), null);
-  assert.equal(R.estimateKm('abcd'), null);
 });
 
 test('the address written the Danish way', () => {
@@ -149,7 +140,7 @@ test('the request email and its mailto: link', () => {
   const t = (k, v) => `${k}${v ? JSON.stringify(v) : ''}`;
   const fmt = { dkk: (n) => `${n} kr.`, date: (d) => d };
   const r = { ...okInput(), bike: 'Racer', note: 'Æble & "pære"?' };
-  const q = R.quote(['puncture', 'chain'], NEAR);
+  const q = R.quote(['puncture', 'chain']);
   const mail = R.requestEmail(r, q, { t, fmt, svcName: (s) => s.id });
   assert.match(mail.subject, /puncture, chain/);
   const lines = mail.body.split('\r\n');
@@ -157,7 +148,8 @@ test('the request email and its mailto: link', () => {
   assert.ok(lines.includes('mail.address: Jagtvej 1, 2. tv., 2200'));
   assert.ok(lines.includes('mail.phone: 12345678'));
   assert.ok(lines.includes('mail.email: test@example.dk'), 'the customer\'s address, to reply to');
-  assert.ok(lines.some((l) => l.startsWith('mail.price') && l.includes(`"total":"${P('puncture') + P('chain') + 13} kr."`)), 'the price with travel');
+  assert.ok(lines.some((l) => l.startsWith('mail.price') && l.includes(`"total":"${P('puncture') + P('chain')} kr."`)), 'the price of the repairs');
+  assert.ok(!/travel|km/.test(mail.body), 'nothing about travel');
   assert.ok(lines.includes('- co.acceptTerms.') && lines.includes('- co.earlyStart'), 'both ticked statements are in the email');
   assert.ok(!mail.body.includes('\n\n'), 'lines end in CRLF only');
 
@@ -174,13 +166,14 @@ test('an Other Repair in the request email: price by agreement', () => {
   const t = (k, v) => `${k}${v ? JSON.stringify(v) : ''}`;
   const fmt = { dkk: (n) => `${n} kr.`, date: (d) => d };
   const r = { ...okInput(), bike: 'Racer', note: 'Loose mudguard' };
-  let lines = R.requestEmail(r, R.quote(['puncture', 'other'], NEAR), { t, fmt, svcName: (s) => s.id }).body.split('\r\n');
+  let lines = R.requestEmail(r, R.quote(['puncture', 'other']), { t, fmt, svcName: (s) => s.id }).body.split('\r\n');
   assert.ok(lines.includes(`mail.services: puncture (${P('puncture')} kr.), other (byAgreement)`));
-  assert.ok(lines.some((l) => l.startsWith('mail.price') && l.includes(`"total":"${P('puncture') + 13} kr."`)), 'the total leaves the Other Repair out');
+  assert.ok(lines.some((l) => l.startsWith('mail.price') && l.includes(`"total":"${P('puncture')} kr."`)), 'the total leaves the Other Repair out');
   assert.ok(lines.includes('mail.other'), 'and says its price is agreed later');
   assert.ok(lines.includes('mail.note: Loose mudguard'), 'with the comment that describes it');
-  lines = R.requestEmail(r, R.quote(['other'], NEAR), { t, fmt, svcName: (s) => s.id }).body.split('\r\n');
-  assert.ok(lines.some((l) => l.startsWith('mail.priceTravel')) && !lines.some((l) => l.startsWith('mail.price{')), 'only an Other Repair: just the travel');
+  lines = R.requestEmail(r, R.quote(['other']), { t, fmt, svcName: (s) => s.id }).body.split('\r\n');
+  assert.ok(!lines.some((l) => l.startsWith('mail.price')), 'only an Other Repair: no price line');
+  assert.ok(lines.includes('mail.other'));
 });
 
 test('a long request still fits in a mailto: link', () => {
@@ -193,7 +186,7 @@ test('a long request still fits in a mailto: link', () => {
     const { I18N } = globalThis.window;
     const words = 'Bagbremsen hviner, og gearet hopper på de små tandhjul. Cyklen står i gården bag porten. ';
     const r = { ...okInput(), bike: I18N.t('bike.cargo'), name: 'Søren Ødegård-Æbelø', street: 'Frederikssundsvej 120', apartment: '3. th. (bagbygning)', note: words.repeat(10).slice(0, R.CONFIG.maxNote) };
-    const mail = R.requestEmail(r, R.quote(['brakes', 'gears', 'chain'], NEAR), { t: I18N.t, fmt: { dkk: I18N.dkk, date: I18N.date }, svcName: I18N.svc });
+    const mail = R.requestEmail(r, R.quote(['brakes', 'gears', 'chain']), { t: I18N.t, fmt: { dkk: I18N.dkk, date: I18N.date }, svcName: I18N.svc });
     const len = R.mailtoLink('booking@the-neighbor.dk', mail).length;
     assert.ok(len < 2000, `link of ${len} characters`);
   });

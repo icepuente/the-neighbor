@@ -153,11 +153,11 @@ run(9336, async () => {
   await evaluate("document.getElementById('name').focus()");
   await fill('street', 'Jagtvej 10');
   await fill('apartment', '2. tv.');
-  await fill('postcode', '4000');
+  await fill('postcode', '220');
   await fill('name', 'Test Testesen');
   await fill('tel', '12345678');
   await evaluate("document.querySelector('#f button[type=submit]').click()");
-  check((await text('#e-form')) === DA.t('err.far'), 'a postcode beyond 18 km is refused');
+  check((await text('#e-form')) === DA.t('err.postcode'), 'a postcode must be 4 digits');
   check((await text('#e-email')) === DA.t('err.email'), 'an email address is required');
   await fill('email', 'test@example');
   await evaluate("document.querySelector('#f button[type=submit]').click()");
@@ -168,10 +168,10 @@ run(9336, async () => {
   await evaluate("document.querySelector('#f button[type=submit]').click()");
   await waitFor("!document.getElementById('co').hidden", 'the price page');
 
-  // The price: the puncture fix and the brakes, plus travel from a 2200 postcode.
-  const q1 = R.quote(['puncture', 'brakes'], { distanceKm: R.estimateKm('2200') });
-  check((await text('#tbl .tot')).includes(nb(DA.fmt.dkk(q1.total))), `the total with travel: ${await text('#tbl .tot')}`);
-  check((await text('#tbl')).includes(nb(DA.t('co.travelVal', { amount: DA.fmt.dkk(q1.travel), km: q1.distanceKm }))), 'travel is shown with the distance');
+  // The price: the puncture fix and the brakes, and nothing for travel.
+  const q1 = R.quote(['puncture', 'brakes']);
+  check((await text('#tbl .tot')).includes(nb(DA.fmt.dkk(q1.total))), `the total: ${await text('#tbl .tot')}`);
+  check(await evaluate("document.querySelectorAll('#tbl tr').length") === 3 && !/kørsel|\bkm\b/i.test(await text('#co')), 'no travel line: the two repairs and the total');
   check((await text('#codet')).includes('Jagtvej 10, 2. tv., 2200'), 'the address is written the Danish way');
   await shotEl('price.png', '#co');
 
@@ -231,7 +231,7 @@ run(9336, async () => {
   await fill('note', 'The mudguard rattles');
   await evaluate("document.querySelector('#f button[type=submit]').click()");
   await waitFor("!document.getElementById('co').hidden", 'the English price page');
-  const q2 = R.quote(['chain', 'other'], { distanceKm: R.estimateKm('2200') });
+  const q2 = R.quote(['chain', 'other']);
   check((await text('#tbl')).includes(EN.t('byAgreement')) && (await text('#tbl .tot')).includes(nb(EN.t('co.totalPlus', { total: EN.fmt.dkk(q2.total) }))), `the price page: ${await text('#tbl .tot')}`);
   check((await text('#notes')).includes(EN.t('co.noteOther')), 'and says its price is agreed later');
   const en = await mailParts();
@@ -319,7 +319,7 @@ run(9336, async () => {
   const co = await evaluate("[document.getElementById('co').getBoundingClientRect().top, document.querySelector('header').getBoundingClientRect().bottom]");
   check(co[0] >= co[1] - 2 && co[0] <= co[1] + 40, `phone: "Se pris" lands at the top of the price page (${Math.round(co[0])}px, header ends ${Math.round(co[1])}px)`);
   const amounts = await evaluate("[...document.querySelectorAll('#tbl td:last-child')].map((td) => td.getBoundingClientRect().right)");
-  check(amounts.length === 4 && amounts.every((r) => r <= PW) && await pageWidth() <= PW, `phone: every amount in the price table is on screen (right edges ${amounts.map(Math.round).join(', ')})`);
+  check(amounts.length === 3 && amounts.every((r) => r <= PW) && await pageWidth() <= PW, `phone: every amount in the price table is on screen (right edges ${amounts.map(Math.round).join(', ')})`);
   check(await evaluate("!document.querySelector('label.cb a') && !!document.querySelector('.terms-link a[href=\"terms.html\"]')"), 'phone: the terms link is under the tick box, not inside its sentence');
   await send('Emulation.setTouchEmulationEnabled', { enabled: false });
   await send('Emulation.clearDeviceMetricsOverride');

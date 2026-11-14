@@ -14,8 +14,7 @@ Cloudflare Pages).
    an "other repair" they describe in the comment field, priced by the owner in the reply), a
    preferred day and arrival time, and gives an address, postcode, name, phone and email address.
 2. The site checks the request (open Monday to Saturday 08:30-15:30, at least 2 days ahead, at most
-   45 minutes of work, within 18 km) and shows the price: the repairs plus travel at 2.5 DKK per km,
-   one way, estimated from the postcode.
+   45 minutes of work, a 4-digit postcode) and shows the price of the repairs (no travel fee).
 3. The visitor ticks two boxes (the terms, and the early start of work with the withdrawal
    acknowledgement), then **Send request**. The API checks the request again with the same rules,
    works out the price itself, and sends two emails through [Resend](https://resend.com) from
@@ -62,7 +61,7 @@ browser tests replace the page's `fetch()` with a stub, so they never send an em
 
 ```text
 web/index.html            The front page: services, the booking form, the price page, FAQ
-web/js/booking-rules.js   Services, prices, opening hours, travel, the checks and the request email.
+web/js/booking-rules.js   Services, prices, opening hours, the checks and the request email.
                           CONFIG at the top holds the booking address, the demo flag and closed days.
 web/js/landing.js         The booking form: sending through the API, and the mailto: fallback
 web/js/i18n.js            Every Danish and English text
