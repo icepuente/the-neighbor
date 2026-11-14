@@ -16,7 +16,7 @@ export const CONFIG = {
   base: 'Rørsangervej 45, København',
   // Where booking requests go, and the phone shown next to it (null: no phone shown).
   // scripts/deploy.sh refuses to publish while the email is still an example.com placeholder.
-  contact: { email: 't.volodymyr22@gmail.com', phone: '29 61 93 72' },
+  contact: { email: 't.volodymyr22@gmail.com', phone: '+45 29 61 93 72' },
   // Shows the demo bar at the top of the page (off since the site went live on theneighbor.dk).
   demo: false,
   // Danish address suggestions under the street field (js/address.js). They come from /api/address,
