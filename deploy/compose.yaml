@@ -74,7 +74,7 @@ services:
 
   cloudflared:
     # Pinned, so an update is a deliberate change here, not a surprise on a restart.
-    image: cloudflare/cloudflared:2026.11.0
+    image: cloudflare/cloudflared:2026.11.1
     restart: unless-stopped
     # Matches the owner of ./cloudflared (the deploy user) so it can read
     # the credentials.
