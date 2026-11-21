@@ -1,7 +1,7 @@
-// Every text the owner can edit, read from and written back to the site's source files. Used by
-// scripts/texts.js (the proofreading sheet and the Google Sheet) and its tests. Pure functions on
-// the files' contents: `files` is { i18n, rules, privacy, terms } (web/js/i18n.js,
-// web/js/booking-rules.js, web/privacy.html, web/terms.html as strings).
+// Every text of the site, read from and written back to the site's source files. Used by
+// scripts/texts.js (the proofreading file) and its tests. Pure functions on the files' contents:
+// `files` is { i18n, rules, privacy, terms } (web/js/i18n.js, web/js/booking-rules.js,
+// web/privacy.html, web/terms.html as strings).
 //
 // A text has a key, and a Danish and an English value (null where there is none):
 //   site texts         'hero.title'                       from web/js/i18n.js (DA and EN blocks)
@@ -12,11 +12,10 @@
 //                                                         the DA and EN articles; the numbers are its
 //                                                         position in each language (#3 = both 3rd)
 //
-// Deleting: the owner writes SLET (any case) in a cell. A deleted site text is `null` in
-// web/js/i18n.js (the page hides its element); a deleted legal paragraph stays in the HTML as an
-// empty `<p hidden data-deleted></p>`, so the paragraphs after it keep their keys and it can be
-// written back. Texts the booking needs cannot be deleted (DELETABLE below). Deleted texts are
-// shown as SLET in the sheet, so typing words over SLET brings a text back.
+// Deleted texts: a site text that is `null` in web/js/i18n.js (the page hides its element), and a
+// legal paragraph left in the HTML as an empty `<p hidden data-deleted></p>` (so the paragraphs
+// after it keep their keys). They are read as SLET and cannot be changed from here: deleting a
+// text, or bringing one back, is done by hand in those files.
 import vm from 'node:vm';
 
 export const FILES = { i18n: 'web/js/i18n.js', rules: 'web/js/booking-rules.js', privacy: 'web/privacy.html', terms: 'web/terms.html' };
@@ -24,44 +23,8 @@ export const LANGS = ['da', 'en'];
 const LEGAL = [['privacy', 'privacy.html', 'Privatlivspolitik'], ['terms', 'terms.html', 'Handelsbetingelser']];
 export const MAX_PRICE = 5000;
 export const BY_AGREEMENT = 'aftale';
-// What the owner writes in a cell to delete that language's text, and how a deleted text is shown.
+// How a deleted text is shown.
 export const DELETED = 'SLET';
-
-// The site texts that may be deleted. Everything else is protected: the buttons, labels,
-// placeholders and headings of the booking form, every error message, the price page, the sent and
-// fallback screens, the request email and the customer's copy (mail.*: every line is either
-// something the owner needs to plan the visit or something the customer is owed), the links to the
-// terms and the privacy policy, any text with {placeholders} (the code fills those in), and the
-// repairs' names and prices (the booking and the email need them). The language switcher (DA/EN)
-// is not in the sheet at all. This is an allowlist on purpose: a text added to the site later is
-// protected until someone has checked that the page hides its element cleanly when it is empty.
-// Each pattern is a key, or a prefix ending in '*'.
-export const DELETABLE = [
-  'nav.repairs', 'nav.faq',                  // header links (hidden; the booking button stays)
-  'hero.title', 'hero.lead',                 // front page heading and lead
-  'pt.*',                                    // the four selling points (a point goes when both its texts do)
-  'rep.title', 'rep.sub',                    // repairs section heading
-  'svc.tubeIncl', 'svc.*.what',              // details on the service cards
-  'how.*',                                   // the "how it works" steps
-  'bk.sub', 'bk.whatSub', 'bk.hours', 'bk.arrivalSub', 'bk.emailSub', 'bk.noteSub', // explanations in the form
-  'about.*',                                 // the About block
-  'faq.*',                                   // questions and answers (a card goes when either is deleted)
-];
-const matches = (pattern, key) => {
-  if (!pattern.includes('*')) return pattern === key;
-  return new RegExp(`^${pattern.split('*').map(reEscape).join('[\\w-]+')}$`).test(key);
-};
-// Why a text cannot be deleted, or null if it can.
-export function protectedReason(entry) {
-  if (entry.kind === 'name') return 'a repair needs a name (the booking form and the email use it)';
-  if (entry.kind === 'price') return `a repair needs a price (or "${BY_AGREEMENT}")`;
-  if (entry.kind === 'legal') return null;
-  if (placeholders(entry.da ?? '') || placeholders(entry.en ?? '')) return 'the site fills in its {placeholders}; it is part of the booking';
-  if (DELETABLE.some((p) => matches(p, entry.key))) return null;
-  if (entry.key.startsWith('err.')) return 'an error message the booking form needs';
-  if (entry.key.startsWith('mail.')) return 'part of the request email or the customer\'s copy';
-  return 'the booking form, the price page or the links to the terms need it';
-}
 
 // One line, single spaces: how legal paragraphs and service names are compared and shown.
 const oneLine = (s) => String(s ?? '').replace(/[ \t\r\n]+/g, ' ').trim();
@@ -90,10 +53,9 @@ const jsString = (s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replac
 export function setSiteText(source, lang, key, value) {
   const [start, end] = langBlock(source, lang);
   const block = source.slice(start, end);
-  const re = new RegExp(`('${reEscape(key)}':\\s*)(?:null|'(?:[^'\\\\\\n]|\\\\.)*'|"(?:[^"\\\\\\n]|\\\\.)*")`);
+  const re = new RegExp(`('${reEscape(key)}':\\s*)(?:'(?:[^'\\\\\\n]|\\\\.)*'|"(?:[^"\\\\\\n]|\\\\.)*")`);
   if (!re.test(block)) fail(`${key}: not found in the ${lang} texts of web/js/i18n.js`);
-  // null: deleted (the page hides the element).
-  const out = source.slice(0, start) + block.replace(re, (m, k) => k + (value === null ? 'null' : jsString(value))) + source.slice(end);
+  const out = source.slice(0, start) + block.replace(re, (m, k) => k + jsString(value)) + source.slice(end);
   if (readI18n(out)[lang][key] !== value) fail(`${key}: could not be written to web/js/i18n.js`);
   return out;
 }
@@ -117,7 +79,7 @@ function setServiceField(source, id, name, literal) {
   lines[i] = lines[i].replace(re, () => `${name}: ${literal}`);
   return lines.join('\n');
 }
-// A price from the sheet: whole kroner 0-5000, or "aftale" (empty also means that) for the service
+// A price: whole kroner 0-5000, or "aftale" (empty also means that) for the service
 // whose price is always agreed later (Other Repair, needsNote): that one cannot get a fixed price,
 // nor can the others become "by agreement". Returns the normalised text: '199' or 'aftale'.
 export function normPrice(v) {
@@ -162,7 +124,7 @@ export function legalBlocks(html, lang) {
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITIES[e.toLowerCase()] ?? m));
 export const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\u00a0/g, '&nbsp;');
-// A block's inner HTML as tags and text pieces, and its text as shown in the sheet (tags left out,
+// A block's inner HTML as tags and text pieces, and its text as shown for proofreading (tags left out,
 // spaces collapsed): each text piece knows which part of that text it makes up.
 function tokens(inner) {
   const parts = inner.split(/(<[^>]*>)/);
@@ -275,26 +237,14 @@ function parseLegalKey(key) {
 function setLegal(html, lang, index, value, key) {
   const b = legalBlocks(html, lang)[index];
   if (!b) fail(`${key}: the page has no such ${lang === 'da' ? 'Danish' : 'English'} paragraph any more`);
-  // Deleted: emptied and hidden (the attribute hidden, plus data-deleted to know it was deleted, not
-  // hidden for another reason such as data-if). Its links or bold go with it.
-  if (value === DELETED) {
-    const attrs = `${b.attrs}${/\shidden\b/.test(b.attrs) ? '' : ' hidden'} data-deleted`;
-    return `${html.slice(0, b.start)}<${b.tag}${attrs}></${b.tag}>${html.slice(b.innerEnd + `</${b.tag}>`.length)}`;
-  }
-  if (!oneLine(value)) fail(`${key}: empty; to remove a paragraph, write ${DELETED}`);
-  // Written back after a deletion: plain text (escaped), shown again (hidden stays on a data-if block).
-  if (b.deleted) {
-    let attrs = b.attrs.replace(/\sdata-deleted\b(="[^"]*")?/, '');
-    if (!/\sdata-if=/.test(attrs)) attrs = attrs.replace(/\shidden\b(="[^"]*")?/, '');
-    return `${html.slice(0, b.start)}<${b.tag}${attrs}>${escapeHtml(oneLine(value))}${html.slice(b.innerEnd)}`;
-  }
+  if (!oneLine(value)) fail(`${key}: empty; a paragraph needs words`);
   let inner;
   try { inner = editBlock(b.inner, value); } catch (e) { fail(`${key} (${lang === 'da' ? 'Dansk' : 'English'}): ${e.message}`); }
   return html.slice(0, b.innerStart) + inner + html.slice(b.innerEnd);
 }
 
 // ---- All texts ----
-// [{ key, where, da, en, help, kind }], in sheet order: site texts, services, then the legal pages.
+// [{ key, where, da, en, kind }], in order: site texts, services, then the legal pages.
 // da/en are null where that language has no text to edit.
 export function collect(files) {
   const out = [];
@@ -303,31 +253,24 @@ export function collect(files) {
   const shown = (v) => (v === null ? DELETED : v ?? null);
   for (const key of Object.keys(dict.da)) {
     if (key.startsWith('demo.') || dict.da[key] === '') continue;
-    const vars = placeholders(dict.da[key] ?? dict.en[key] ?? '');
-    const entry = { kind: 'site', key, where: 'Hjemmeside', da: shown(dict.da[key]), en: key in dict.en ? shown(dict.en[key]) : null };
-    const locked = protectedReason(entry);
-    entry.help = [vars ? `Behold ${vars.split(',').map((v) => `{${v}}`).join(' ')} som de er` : '', locked ? 'Kan ikke slettes' : ''].filter(Boolean).join('. ');
-    out.push(entry);
+    out.push({ kind: 'site', key, where: 'Hjemmeside', da: shown(dict.da[key]), en: key in dict.en ? shown(dict.en[key]) : null });
   }
   for (const s of readServices(files.rules)) {
-    out.push({ kind: 'name', key: `service.${s.id}.name`, where: 'Reparation: navn', da: s.da, en: s.name, help: 'Navnet på reparationen' });
-    out.push({ kind: 'price', key: `service.${s.id}.price`, where: 'Reparation: pris', da: s.price == null ? BY_AGREEMENT : String(s.price), en: null,
-      help: s.needsNote ? `Altid pris efter aftale: lad "${BY_AGREEMENT}" stå` : `Pris i hele kroner, kun tal (0–${MAX_PRICE}). Kun i Dansk-kolonnen` });
+    out.push({ kind: 'name', key: `service.${s.id}.name`, where: 'Reparation: navn', da: s.da, en: s.name });
+    out.push({ kind: 'price', key: `service.${s.id}.price`, where: 'Reparation: pris', da: s.price == null ? BY_AGREEMENT : String(s.price), en: null });
   }
   for (const [name, file, label] of LEGAL) {
     const html = files[name];
     const da = legalBlocks(html, 'da');
     const en = legalBlocks(html, 'en');
     for (const [d, e] of align(da, en)) {
-      const tagged = (b) => b && /<(?!br\b)\w/i.test(b.inner);
       const text = (b) => (b.deleted ? DELETED : b.text);
-      out.push({ kind: 'legal', key: legalKey(file, d, e), where: label, da: d == null ? null : text(da[d]), en: e == null ? null : text(en[e]),
-        help: [d == null ? 'Kun på engelsk' : e == null ? 'Kun på dansk' : '', tagged(da[d]) || tagged(en[e]) ? 'Har link eller fed skrift: ret kun ordene, ikke selve linket' : ''].filter(Boolean).join('. ') });
+      out.push({ kind: 'legal', key: legalKey(file, d, e), where: label, da: d == null ? null : text(da[d]), en: e == null ? null : text(en[e]) });
     }
   }
   return out;
 }
-// Values compared the way the sheet shows them.
+// Values as they are compared and shown.
 export function norm(kind, v) {
   if (v == null) return '';
   if (oneLine(v).toUpperCase() === DELETED) return DELETED;
@@ -341,12 +284,10 @@ export function setText(files, entry, lang, value) {
   const { key, kind } = entry;
   const v = norm(kind, value);
   if (entry[lang] == null) fail(`${key}: has no ${lang === 'da' ? 'Danish' : 'English'} text to change${kind === 'price' ? ' (the price goes in the Dansk column)' : ''}`);
-  if (v === DELETED) {
-    const why = protectedReason(entry);
-    if (why) fail(`${key}: cannot be deleted: ${why}`);
-  }
+  // Deleting and restoring are done by hand in the files (see the top of this file).
+  if (v === DELETED) fail(`${key}: a text cannot be deleted from here; delete it by hand in the site's files`);
+  if (norm(kind, entry[lang]) === DELETED) fail(`${key}: this ${lang === 'da' ? 'Danish' : 'English'} text is deleted on the site; bring it back by hand in the site's files`);
   if (kind === 'site') {
-    if (v === DELETED) return { ...files, i18n: setSiteText(files.i18n, lang, key, null) };
     if (!v) fail(`${key} (${lang}): empty; every text on the site needs words`);
     if (v.length > 2000) fail(`${key} (${lang}): over 2000 characters`);
     if (placeholders(v) !== placeholders(entry[lang])) fail(`${key} (${lang}): keep the words in curly braces exactly as they were (${placeholders(entry[lang]).split(',').filter(Boolean).map((x) => `{${x}}`).join(' ') || 'none'}); the site fills them in`);
@@ -369,109 +310,6 @@ export function setText(files, entry, lang, value) {
   return { ...files, [k.page]: setLegal(files[k.page], lang, k[lang], v, key) };
 }
 
-// ---- The Google Sheet import: a three-way comparison ----
-// The sheet can be stale: texts may have changed in the code since it was made. So a cell only
-// counts as an edit when it differs from what the sheet held the last time (the state: what was
-// exported, then what each import read), and an edit is only applied when the code still has that
-// same old text. For each cell:
-//   sheet == state            nothing (unchanged in the sheet, even if the code has moved on)
-//   sheet == code             nothing to write; the state follows the sheet
-//   code  == state            an edit in the sheet: applied, after the checks above
-//   otherwise                 a conflict (both changed): skipped and reported; resolved once the
-//                             sheet or the code is made to agree
-// Any refused value stops the whole import (nothing is written), so a bad cell can never half-apply.
-// The one exception: SLET on a text that cannot be deleted (protectedReason) rejects only that row
-// (both its cells), which is reported, and the other rows still apply. An empty cell is never a
-// deletion: it is left as it is and reported (a price's empty cell still means "aftale").
-// Returns { files, state, changes: [{ key, kind, lang, from, to }], conflicts: [..], warnings: [..],
-// rejected: [..], legalDeletions: [..], oneLanguage: [..], stateChanged }. legalDeletions are
-// deleted privacy/terms paragraphs; oneLanguage are texts this import left deleted in one language
-// but not the other.
-export function importSheet(files, rows, state) {
-  const head = rows[0].map((h) => h.trim());
-  const col = (name) => head.indexOf(name);
-  if (col('Nøgle') < 0 || col('Dansk') < 0 || col('English') < 0) fail('the sheet has no "Nøgle", "Dansk" and "English" columns (is it shared as "anyone with the link"?)');
-  const entries = new Map(collect(files).map((e) => [e.key, e]));
-  const nextState = structuredClone(state || {});
-  const changes = [];
-  const conflicts = [];
-  const warnings = [];
-  const rejected = [];
-  const errors = [];
-  let out = files;
-  const seen = new Set();
-  const langName = (lang) => (lang === 'da' ? 'Danish' : 'English');
-  for (const [n, r] of rows.slice(1).entries()) {
-    const key = (r[col('Nøgle')] || '').trim();
-    if (!key) continue;
-    const line = `row ${n + 2}`;
-    if (seen.has(key)) { errors.push(`${line}: ${key} appears twice in the sheet`); continue; }
-    seen.add(key);
-    // Look the entry up in the files as changed so far (legal texts move as paragraphs change).
-    const entry = entries.get(key);
-    if (!entry) { warnings.push(`${line}: ${key} is no longer on the site; row ignored`); continue; }
-    // Each cell: what the sheet, the state and the code hold.
-    const cells = [];
-    for (const lang of LANGS) {
-      const cell = r[col(lang === 'da' ? 'Dansk' : 'English')];
-      if (cell == null) continue;
-      // A cell with no text behind it (the English of a price, a paragraph only one language has)
-      // must stay empty.
-      if (entry[lang] == null) {
-        if (cell.trim()) errors.push(`${line}: ${key} has no ${langName(lang)} text; leave that cell empty${entry.kind === 'price' ? ' (the price goes in the Dansk column)' : ''}`);
-        continue;
-      }
-      const known = Boolean(state?.[key] && lang in state[key]);
-      cells.push({ lang, sheet: norm(entry.kind, cell), known, last: norm(entry.kind, state?.[key]?.[lang]), code: norm(entry.kind, entry[lang]) });
-    }
-    // SLET typed (as an edit) on a text that must stay: the whole row is left out.
-    const why = protectedReason(entry);
-    const locked = why && cells.filter((c) => c.sheet === DELETED && c.code !== DELETED && !(c.known && c.last === DELETED));
-    if (locked?.length) {
-      rejected.push(`${line}: ${key}: ${DELETED} in ${locked.map((c) => (c.lang === 'da' ? 'Dansk' : 'English')).join(' and ')}, but it cannot be deleted (${why}); the row was not applied. Put the text back in the sheet.`);
-      continue;
-    }
-    for (const { lang, sheet, known, last, code } of cells) {
-      if (known && sheet === last) continue;
-      if (sheet === code) { (nextState[key] ||= {})[lang] = sheet; continue; }
-      if (!known) { warnings.push(`${line}: ${key} (${lang}) was not in the sheet when it was made; not applied`); continue; }
-      if (code !== last) { conflicts.push(`${key} (${lang}): changed both in the sheet and on the site since the last sync; not applied. Sheet: "${sheet}"  Site: "${code}"`); continue; }
-      if (sheet === '' && entry.kind !== 'price') { warnings.push(`${line}: ${key} (${lang}): the cell is empty, so the text was left as it is; to delete it, write ${DELETED}`); continue; }
-      try {
-        const fresh = new Map(collect(out).map((e) => [e.key, e])).get(key) || entry;
-        out = setText(out, fresh, lang, sheet);
-        changes.push({ key, kind: entry.kind, lang, from: code, to: sheet });
-        (nextState[key] ||= {})[lang] = sheet;
-      } catch (e) {
-        if (!(e instanceof TextError)) throw e;
-        errors.push(`${line}: ${e.message}`);
-      }
-    }
-  }
-  if (errors.length) fail(`The sheet has ${errors.length} problem(s); nothing was changed:\n${errors.map((x) => `- ${x}`).join('\n')}`);
-  const legalDeletions = changes.filter((c) => c.kind === 'legal' && c.to === DELETED);
-  const final = new Map(collect(out).map((e) => [e.key, e]));
-  const oneLanguage = [];
-  for (const key of new Set(changes.filter((c) => c.to === DELETED || c.from === DELETED).map((c) => c.key))) {
-    const e = final.get(key);
-    if (!e || e.da == null || e.en == null || (e.da === DELETED) === (e.en === DELETED)) continue;
-    const [gone, kept] = e.da === DELETED ? ['Danish', 'English'] : ['English', 'Danish'];
-    oneLanguage.push({ key, text: `${key}: deleted in ${gone}, still there in ${kept} ("${e.da === DELETED ? e.en : e.da}")` });
-  }
-  const stateChanged = JSON.stringify(sortState(nextState)) !== JSON.stringify(sortState(state || {}));
-  return { files: out, state: sortState(nextState), changes, conflicts, warnings, rejected, legalDeletions, oneLanguage: oneLanguage.map((x) => x.text), stateChanged };
-}
-// The state for a fresh sheet: every text as exported.
-export function stateFrom(entries) {
-  const s = {};
-  for (const e of entries) {
-    s[e.key] = {};
-    for (const lang of LANGS) if (e[lang] != null) s[e.key][lang] = norm(e.kind, e[lang]);
-  }
-  return sortState(s);
-}
-const sortState = (s) => Object.fromEntries(Object.keys(s).sort().map((k) => [k, s[k]]));
-
 // ---- CSV ----
 const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 export const toCsv = (rows, sep = ';', bom = true) => `${bom ? '\ufeff' : ''}${rows.map((r) => r.map(cell).join(sep)).join('\r\n')}\r\n`;
@@ -492,7 +330,7 @@ export function parseCsv(text) {
   if (field || row.length) { row.push(field); rows.push(row); }
   return rows;
 }
-// UTF-8 (with or without a BOM, as Google Sheets and Excel's "CSV UTF-8" save it), or else
+// UTF-8 (with or without a BOM, as Excel's "CSV UTF-8" saves it), or else
 // Windows-1252 (plain "CSV" from Excel on Danish Windows).
 export function decodeCsv(bytes) {
   const b = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? bytes.subarray(3) : bytes;

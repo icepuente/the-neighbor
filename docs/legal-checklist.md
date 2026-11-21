@@ -96,7 +96,7 @@ days. The mail program stays as the fallback. Section 4 lists what this needs.
 
 ## 6. Before launch
 
-- [ ] Native-speaker proofreading of the Danish; legal review of the terms. The sheet for the
+- [ ] Native-speaker proofreading of the Danish; legal review of the terms. The file for the
       proofreader is [`docs/review/proofreading.csv`](review/proofreading.csv); see
       [`docs/review/README.md`](review/README.md). The request email and the customer's copy are in
       it (the `mail.*` rows), as are the two checkboxes (`co.acceptTerms`, `co.earlyStart`). Texts

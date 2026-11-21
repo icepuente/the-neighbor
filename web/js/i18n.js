@@ -310,7 +310,7 @@
     },
   };
 
-  // A text deleted in the owner's sheet is null: '' in that language (no fallback to English), and
+  // A deleted text is null: '' in that language (no fallback to English), and
   // apply() hides its element.
   function t(key, vars) {
     let s = D[lang][key] === null ? '' : D[lang][key] ?? D.en[key] ?? key;

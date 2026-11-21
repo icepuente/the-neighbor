@@ -47,10 +47,8 @@ npm run test:browser   # the whole booking in headless Chrome, on a local server
 npm run deploy         # to the home server (theneighbor.dk)
 npm run test:live      # the browser test against theneighbor.dk
 npm run build:pages    # dist/ for Cloudflare Pages, if the site moves
-npm run sheet-export   # docs/review/sheet.csv, to make the owner's Google Sheet from
-npm run sheet-sync     # the Google Sheet -> commit, push, deploy (private sheet via the API; docs/operations.md)
-npm run sheet-create   # makes the private Google Sheet through the API (-- <editor email>)
-npm run sheet-populate # refreshes it from the code (refuses over unsynced edits; --force)
+npm run export-texts   # docs/review/proofreading.csv, every text for a proofreader
+npm run import-texts   # applies the proofreader's corrections (-- <file.csv>)
 ```
 
 Chrome is needed for the browser tests (set `CHROME_PATH` if it is not in the usual place). The
@@ -73,8 +71,7 @@ api/                      The booking API: POST /api/request -> two emails throu
                           resend.js, texts.js (runs web/js/i18n.js for the email texts), server.js
 deploy/                   nginx, the api container and Cloudflare Tunnel on the home server
 scripts/                  serve.js, deploy.sh, vendor.js (fonts), texts.js and texts-lib.js (the
-                          proofreading sheet and the owner's Google Sheet), sheet-sync.sh (the
-                          Google Sheet to the live site)
+                          texts as a file for a proofreader, and back)
 docs/                     operations.md (the server), legal-checklist.md, review/ (proofreading)
 ```
 
@@ -86,7 +83,7 @@ docs/                     operations.md (the server), legal-checklist.md, review
   falls back to the mailto: link by itself.
 - Go through [`docs/legal-checklist.md`](docs/legal-checklist.md) (section 4 is new: Resend).
 - Have the Danish proofread: [`docs/review/`](docs/review/README.md); the new and changed texts
-  are flagged in the sheet's Status column.
+  are flagged in the file's Status column.
 
 ## History
 
@@ -103,3 +100,6 @@ docs/                     operations.md (the server), legal-checklist.md, review
 - 2026-11-06: requests are sent by the site's own API through Resend, with the mailto: link as the
   fallback (branch `server-email`). This changes the 2026-10-23 choice of a site that sends nothing;
   see `docs/legal-checklist.md`.
+- 2026-11-08 to 2026-11-21: the owner could edit the texts in a Google Sheet that a job brought to
+  the site. Removed on 2026-11-21: texts are changed in the code again
+  ([`docs/operations.md`](docs/operations.md#small-changes-without-a-developer)).

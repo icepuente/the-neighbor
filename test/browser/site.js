@@ -12,7 +12,7 @@ const origin = new URL(SITE).origin;
 const live = origin.startsWith('https:');
 const TO = R.CONFIG.contact.email;
 // Texts and prices from the files (web/js/i18n.js, web/js/booking-rules.js), not written out here:
-// the owner changes them in the Google Sheet, and the test must still pass after that. Locally the
+// they change, and the test must still pass after that. Locally the
 // files are what is served; live, they are what was deployed from this checkout.
 const DA = loadLanguage('da');
 const EN = loadLanguage('en');
@@ -268,7 +268,7 @@ run(9336, async () => {
   await open(new URL('terms.html', SITE).href);
   check(!/Care|subscription|account/i.test(await evaluate('document.body.innerText')), 'the terms mention no subscriptions or accounts');
 
-  // Texts deleted in the owner's sheet (null in i18n.js; data-deleted on the legal pages): their
+  // Deleted texts (null in i18n.js; data-deleted on the legal pages): their
   // elements are hidden and leave no gap. Simulated in the page, on the texts as served.
   await evaluate("localStorage.setItem('neighbor-lang', 'da')");
   await open(SITE);

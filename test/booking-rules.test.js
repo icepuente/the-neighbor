@@ -6,7 +6,7 @@ import * as R from '../web/js/booking-rules.js';
 // Saturday 17 October 2026; the Tuesday after is a normal open day.
 const SAT = '2026-10-17';
 const TUE = '2026-10-20';
-// A service's price, as set in the Google Sheet (scripts/texts.js).
+// A service's price, as set in SERVICES (web/js/booking-rules.js).
 const P = (id) => R.service(id).price;
 
 const okInput = (over = {}) => ({
@@ -31,7 +31,7 @@ test('repairs only: five services and Other Repair', () => {
   assert.equal(R.service('bike-check'), undefined, 'no Bike Check');
   assert.equal(R.service('monthly'), undefined, 'no subscriptions');
   assert.equal(R.service('diagnostics'), undefined, 'Diagnostics became Bike Service');
-  // Names and prices are the owner's to change in the Google Sheet (scripts/texts.js), so the tests
+  // Names and prices are the owner's to change (SERVICES in web/js/booking-rules.js), so the tests
   // check their shape, not their values.
   for (const s of R.SERVICES) {
     assert.ok(typeof s.name === 'string' && s.name && typeof s.da === 'string' && s.da, `${s.id} has a name in both languages`);

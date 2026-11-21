@@ -96,7 +96,7 @@ test('a good request: one email to the owner, one copy to the customer', async (
   const expected = R.requestEmail({ ...body }, q, L);
   assert.deepEqual(owner.email, { from: 'The Neighbor <booking@theneighbor.dk>', to: [OWNER], reply_to: 'soren@example.dk', subject: expected.subject, text: expected.body });
   assert.equal(owner.key, `${body.id}-owner`);
-  // The texts and prices are the owner's to change in the Google Sheet (scripts/texts.js): the
+  // The texts and prices are the owner's to change (web/js/i18n.js, web/js/booking-rules.js): the
   // checks below take them from the site's own files rather than spelling them out.
   assert.ok(owner.email.subject.includes(`${R.service('puncture').da}, ${R.service('chain').da}, `) && owner.email.subject.endsWith('10:00'), owner.email.subject);
   const lines = owner.email.text.split('\r\n');
